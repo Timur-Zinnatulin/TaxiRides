@@ -1,3 +1,4 @@
+#include "TaxiRides/file_reader.hpp"
 #include "TaxiRides/index.hpp"
 
 #include <arrow/api.h>
@@ -7,12 +8,17 @@
 #include <iostream>
 
 int main() {
-  std::cout << arrow::int64()->ToString() << '\n';
+  auto result = TaxiRides::FileReader::Instance().GetSchema(
+      "data/yellow_tripdata_2020-01.parquet");
 
-  parquet::ReaderProperties properties;
+  if (!result.ok()) {
+    std::cerr << result.status().ToString() << '\n';
+    return 1;
+  }
 
-  std::cout << "Arrow and Parquet linked successfully!" << '\n';
-  std::cout << "Hello Taxi World!" << '\n';
+  auto schema = result.ValueOrDie();
+
+  std::cout << schema->ToString() << '\n';
 
   return 0;
 }

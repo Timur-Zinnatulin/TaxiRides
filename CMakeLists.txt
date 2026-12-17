@@ -12,6 +12,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_library(${PROJECT_NAME}_lib STATIC
     src/index.cpp
+    src/file_reader.cpp
 )
 
 target_include_directories(${PROJECT_NAME}_lib
