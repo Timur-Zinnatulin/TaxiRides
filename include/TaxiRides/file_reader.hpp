@@ -3,8 +3,10 @@
 #include <arrow/api.h>
 #include <arrow/io/api.h>
 #include <parquet/arrow/reader.h>
+#include <parquet/file_reader.h>
+#include <parquet/metadata.h>
+#include <parquet/schema.h>
 
-#include <iostream>
 #include <memory>
 #include <string>
 
@@ -23,7 +25,10 @@ public:
   }
 
   arrow::Result<std::shared_ptr<arrow::Schema>>
-  GetSchema(const std::string &path);
+  getSchema(const std::string &path) const;
+
+  void inspectParquet(const std::string &path) const;
+  int64_t getUncompressedDataSize(const std::string &path) const;
 
 private:
   FileReader() = default;
