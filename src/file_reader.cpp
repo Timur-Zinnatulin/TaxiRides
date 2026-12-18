@@ -1,14 +1,25 @@
 #include "TaxiRides/file_reader.hpp"
 
+#include <arrow/api.h>
+#include <arrow/compute/api.h>
+#include <arrow/compute/api_vector.h>
+#include <arrow/io/api.h>
+#include <arrow/result.h>
+#include <arrow/status.h>
+#include <arrow/type_fwd.h>
+#include <parquet/arrow/reader.h>
+
 #include <iostream>
+#include <memory>
+#include <string>
 
 namespace TaxiRides {
 constexpr std::array requiredCols = {"tpep_pickup_datetime",
                                      "tpep_dropoff_datetime", "passenger_count",
                                      "trip_distance"};
 
-arrow::Result<std::shared_ptr<arrow::Schema>>
-FileReader::getSchema(const std::string &path) const {
+// Exploratory function to read parquet data schema
+arrow::Result<SchemaPtr> FileReader::getSchema(const std::string &path) const {
   ARROW_ASSIGN_OR_RAISE(auto file, arrow::io::ReadableFile::Open(path));
 
   ARROW_ASSIGN_OR_RAISE(auto reader, parquet::arrow::OpenFile(
@@ -20,6 +31,7 @@ FileReader::getSchema(const std::string &path) const {
   return schema;
 }
 
+// Exploratory printer function for reading dta specifics
 void FileReader::inspectParquet(const std::string &path) const {
   auto reader = parquet::ParquetFileReader::OpenFile(path);
 
@@ -54,6 +66,7 @@ void FileReader::inspectParquet(const std::string &path) const {
   }
 }
 
+// Exploratory function to get uncompressed size of relevant data in a file
 int64_t FileReader::getUncompressedDataSize(const std::string &path) const {
   auto reader = parquet::ParquetFileReader::OpenFile(path);
   int64_t totalSize = 0;
@@ -74,4 +87,39 @@ int64_t FileReader::getUncompressedDataSize(const std::string &path) const {
   }
   return totalSize;
 }
+
+// Read relevant data from a single parquet file
+arrow::Result<TablePtr> FileReader::readParquet(const std::string &path) {
+  ARROW_ASSIGN_OR_RAISE(auto file, arrow::io::ReadableFile::Open(path));
+
+  ARROW_ASSIGN_OR_RAISE(auto reader, parquet::arrow::OpenFile(
+                                         file, arrow::default_memory_pool()));
+
+  reader->set_use_threads(true);
+
+  SchemaPtr schema;
+  ARROW_RETURN_NOT_OK(reader->GetSchema(&schema));
+
+  std::vector<int> col_idxs;
+
+  col_idxs.reserve(requiredCols.size());
+
+  for (const auto &name : requiredCols) {
+    const int index = schema->GetFieldIndex(name);
+
+    if (index < 0) {
+      return arrow::Status::Invalid("Missing or ambiguous column: ", name);
+    }
+
+    col_idxs.push_back(index);
+  }
+
+  ARROW_ASSIGN_OR_RAISE(auto table, reader->ReadTable(col_idxs));
+
+  ARROW_ASSIGN_OR_RAISE(auto filtered,
+                        arrow::compute::DropNull(arrow::Datum(table)));
+
+  return filtered.table();
+}
+
 } // namespace TaxiRides

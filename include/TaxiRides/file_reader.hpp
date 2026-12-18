@@ -1,6 +1,7 @@
 #pragma once
 
 #include <arrow/api.h>
+#include <arrow/compute/api.h>
 #include <arrow/io/api.h>
 #include <parquet/arrow/reader.h>
 #include <parquet/file_reader.h>
@@ -11,6 +12,9 @@
 #include <string>
 
 namespace TaxiRides {
+
+using TablePtr = std::shared_ptr<arrow::Table>;
+using SchemaPtr = std::shared_ptr<arrow::Schema>;
 
 class FileReader {
 public:
@@ -24,11 +28,12 @@ public:
     return reader;
   }
 
-  arrow::Result<std::shared_ptr<arrow::Schema>>
-  getSchema(const std::string &path) const;
+  arrow::Result<SchemaPtr> getSchema(const std::string &path) const;
 
   void inspectParquet(const std::string &path) const;
   int64_t getUncompressedDataSize(const std::string &path) const;
+
+  arrow::Result<TablePtr> readParquet(const std::string &path);
 
 private:
   FileReader() = default;

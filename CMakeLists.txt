@@ -35,6 +35,7 @@ endif()
 
 find_package(Arrow CONFIG REQUIRED)
 find_package(Parquet CONFIG REQUIRED)
+find_package(ArrowCompute CONFIG REQUIRED)
 
 add_executable(${PROJECT_NAME}
     src/main.cpp
@@ -44,6 +45,7 @@ target_link_libraries(${PROJECT_NAME}
     PRIVATE ${PROJECT_NAME}_lib
     Arrow::arrow_shared
     Parquet::parquet_shared
+    ArrowCompute::arrow_compute_shared
 )
 
 include(CTest)

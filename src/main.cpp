@@ -2,13 +2,16 @@
 #include "TaxiRides/index.hpp"
 
 #include <arrow/api.h>
+#include <arrow/result.h>
 #include <parquet/arrow/reader.h>
 #include <parquet/properties.h>
 
+#include <chrono>
 #include <filesystem>
 #include <iostream>
 
 namespace fs = std::filesystem;
+using namespace TaxiRides;
 
 int64_t getTotalSize(const std::string &dirPath) {
   const fs::path folder{dirPath};
@@ -43,7 +46,19 @@ int main() {
 
   //  TaxiRides::FileReader::Instance().inspectParquet(
   //      "data/yellow_tripdata_2020-01.parquet");
-  std::cout << getTotalSize("data");
+  // std::cout << getTotalSize("data");
+
+  const std::string file = "data/yellow_tripdata_2020-01.parquet";
+
+  const auto start = std::chrono::steady_clock::now();
+  auto table = FileReader::Instance().readParquet(file);
+  const auto end = std::chrono::steady_clock::now();
+
+  std::cout << "File read successful!" << '\n';
+
+  const std::chrono::duration<double, std::milli> elapsed = end - start;
+
+  std::cout << "Elapsed time: " << elapsed.count() << " ms\n";
 
   return 0;
 }
