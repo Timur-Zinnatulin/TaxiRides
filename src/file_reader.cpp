@@ -11,6 +11,7 @@
 #include <arrow/type_fwd.h>
 #include <parquet/arrow/reader.h>
 
+#include <exception>
 #include <filesystem>
 #include <iostream>
 #include <memory>
@@ -89,6 +90,10 @@ arrow::Result<TablePtr> FileReader::readDataset(const std::string &path) {
   namespace fs = std::filesystem;
   const fs::path folder{path};
   std::vector<fs::path> files{};
+
+  if (!fs::is_directory(path)) {
+    return arrow::Status::Invalid("Path is invalid: ", path);
+  }
 
   for (const auto &entry : fs::directory_iterator{folder}) {
     if (entry.is_regular_file() && entry.path().extension() == ".parquet") {

@@ -17,6 +17,7 @@ int main() {
   auto result = avg.init("data");
 
   if (!result.ok()) {
+    std::cout << "ERROR: " << result.message();
     return 1;
   }
 
@@ -28,6 +29,11 @@ int main() {
       avg.getAverageDistances(toTimestamp(start, avg.getTimeUnit()),
                               toTimestamp(end, avg.getTimeUnit()));
   const auto totalEnd = std::chrono::steady_clock::now();
+
+  if (!resultMap.ok()) {
+    std::cout << "ERROR: " << resultMap.status().message();
+    return 1;
+  }
 
   for (const auto &[passengers, avg_dist] : *resultMap) {
     std::cout << "Passengers: " << passengers << ", Average: " << avg_dist
