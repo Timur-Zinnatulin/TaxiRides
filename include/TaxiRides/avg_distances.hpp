@@ -6,7 +6,6 @@
 
 #include <string>
 #include <unordered_map>
-#include <vector>
 
 namespace TaxiRides {
 class AverageDistances {
@@ -30,6 +29,11 @@ public:
                                                       int64_t end);
 
 private:
-  TablePtr _tables{};
+  std::string _path{};
+  TablePtr _table{};
+
+  arrow::Result<TablePtr> _readDataset();
+  arrow::Result<TablePtr> _removeInvalidRows(const TablePtr &table);
+  arrow::Result<TablePtr> _sortDataset(const TablePtr &table);
 };
 } // namespace TaxiRides

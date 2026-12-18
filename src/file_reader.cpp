@@ -1,4 +1,5 @@
 #include "TaxiRides/file_reader.hpp"
+#include "TaxiRides/columns.hpp"
 
 #include <arrow/api.h>
 #include <arrow/compute/api.h>
@@ -14,9 +15,6 @@
 #include <string>
 
 namespace TaxiRides {
-constexpr std::array requiredCols = {"tpep_pickup_datetime",
-                                     "tpep_dropoff_datetime", "passenger_count",
-                                     "trip_distance"};
 
 bool FileReader::verifyParquet(const std::string &path) const {
   auto reader = parquet::ParquetFileReader::OpenFile(path);
@@ -40,6 +38,8 @@ bool FileReader::verifyParquet(const std::string &path) const {
     if (cols_found != requiredCols.size()) {
       std::cout << path << ": schema does not match the requirements, skipping"
                 << '\n';
+      std::cout << "Required " << requiredCols.size() << ", found "
+                << cols_found << '\n';
       return false;
     }
   }
@@ -105,7 +105,8 @@ int64_t FileReader::getUncompressedDataSize(const std::string &path) const {
 }
 
 // Read relevant data from a single parquet file
-arrow::Result<TablePtr> FileReader::readParquet(const std::string &path) {
+arrow::Result<TablePtr>
+FileReader::readAndFilterParquet(const std::string &path) {
   ARROW_ASSIGN_OR_RAISE(auto file, arrow::io::ReadableFile::Open(path));
 
   ARROW_ASSIGN_OR_RAISE(auto reader, parquet::arrow::OpenFile(

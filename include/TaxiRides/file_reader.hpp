@@ -30,7 +30,7 @@ public:
   [[nodiscard]] bool verifyParquet(const std::string &path) const;
   int64_t getUncompressedDataSize(const std::string &path) const;
 
-  arrow::Result<TablePtr> readParquet(const std::string &path);
+  arrow::Result<TablePtr> readAndFilterParquet(const std::string &path);
 
 private:
   FileReader() = default;
