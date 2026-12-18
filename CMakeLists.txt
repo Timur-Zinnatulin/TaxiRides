@@ -14,6 +14,7 @@ add_library(${PROJECT_NAME}_lib STATIC
     src/avg_distances.cpp
     src/file_reader.cpp
     src/index.cpp
+    src/utils.cpp
 )
 
 target_include_directories(${PROJECT_NAME}_lib
