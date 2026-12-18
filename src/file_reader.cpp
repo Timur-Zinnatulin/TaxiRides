@@ -18,20 +18,36 @@ constexpr std::array requiredCols = {"tpep_pickup_datetime",
                                      "tpep_dropoff_datetime", "passenger_count",
                                      "trip_distance"};
 
-// Exploratory function to read parquet data schema
-arrow::Result<SchemaPtr> FileReader::getSchema(const std::string &path) const {
-  ARROW_ASSIGN_OR_RAISE(auto file, arrow::io::ReadableFile::Open(path));
+bool FileReader::verifyParquet(const std::string &path) const {
+  auto reader = parquet::ParquetFileReader::OpenFile(path);
 
-  ARROW_ASSIGN_OR_RAISE(auto reader, parquet::arrow::OpenFile(
-                                         file, arrow::default_memory_pool()));
+  auto metadata = reader->metadata();
+  size_t cols_found = 0;
 
-  std::shared_ptr<arrow::Schema> schema;
-  ARROW_RETURN_NOT_OK(reader->GetSchema(&schema));
+  for (int i = 0; i < metadata->num_row_groups(); ++i) {
+    auto group = metadata->RowGroup(i);
 
-  return schema;
+    for (int j = 0; j < group->num_columns(); ++j) {
+      auto column = group->ColumnChunk(j);
+      auto colName = column->path_in_schema()->ToDotString();
+
+      if (std::find(requiredCols.begin(), requiredCols.end(), colName) !=
+          requiredCols.end()) {
+        ++cols_found;
+      }
+    }
+
+    if (cols_found != requiredCols.size()) {
+      std::cout << path << ": schema does not match the requirements, skipping"
+                << '\n';
+      return false;
+    }
+  }
+
+  return true;
 }
 
-// Exploratory printer function for reading dta specifics
+// Exploratory printer function for reading data specifics
 void FileReader::inspectParquet(const std::string &path) const {
   auto reader = parquet::ParquetFileReader::OpenFile(path);
 

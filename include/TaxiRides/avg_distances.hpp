@@ -1,17 +1,23 @@
 #pragma once
 
+#include "TaxiRides/utils.hpp"
+
+#include <arrow/status.h>
+
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 namespace TaxiRides {
 class AverageDistances {
 
+public:
   /**
    * Initializes the instance.
    * @param dataDir Path to the data directory that contains the files
    *                with Parquet data files.
    */
-  void init(const std::string &dataDir);
+  arrow::Status init(const std::string &dataDir);
 
   /**
    * Calculates an average of all trip_distance fields for each distinct
@@ -22,5 +28,8 @@ class AverageDistances {
    */
   std::unordered_map<int, double> getAverageDistances(int64_t start,
                                                       int64_t end);
+
+private:
+  TablePtr _tables{};
 };
 } // namespace TaxiRides
