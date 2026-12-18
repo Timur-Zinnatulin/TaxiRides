@@ -21,8 +21,11 @@ int main() {
     return 1;
   }
 
-  auto start = sys_days{January / 1 / 2000} + 0h + 0min + 0s;
-  auto end = sys_days{January / 1 / 2026} + 1h + 00min + 00s;
+  auto start = sys_days{January / 1 / 2020} + 0h + 0min + 0s;
+  auto end = sys_days{December / 31 / 2020} + 23h + 59min + 59s;
+
+  std::cout << "Start time: " << start << '\n';
+  std::cout << "End time:   " << end << "\n\n";
 
   const auto totalStart = std::chrono::steady_clock::now();
   auto resultMap =
