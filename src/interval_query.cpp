@@ -72,7 +72,8 @@ arrow::Result<TablePtr> narrowRange(const TablePtr &table, int64_t query_start,
   const auto *first = std::lower_bound(begin, end, query_start);
   const auto *last = std::upper_bound(first, end, query_end);
 
-  std::cout << "Scan volume: " << last - first << " rows\n";
+  if (debugOutput)
+    std::cout << "Scan volume: " << last - first << " rows\n";
 
   return table->Slice(first - begin, last - first);
 }

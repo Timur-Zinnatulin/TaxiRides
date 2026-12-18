@@ -26,14 +26,18 @@ public:
     return reader;
   }
 
-  void inspectParquet(const std::string &path) const;
-  [[nodiscard]] bool verifyParquet(const std::string &path) const;
-  int64_t getUncompressedDataSize(const std::string &path) const;
-
-  arrow::Result<TablePtr> readAndFilterParquet(const std::string &path);
+  arrow::Result<TablePtr> readDataset(const std::string &path);
 
 private:
   FileReader() = default;
+
+  [[nodiscard]] bool
+  verifyParquet(const std::string &path,
+                const std::vector<std::string> &requiredCols) const;
+
+  arrow::Result<TablePtr>
+  readAndFilterSingleParquet(const std::string &path,
+                             const std::vector<std::string> &requiredCols);
 };
 
 } // namespace TaxiRides

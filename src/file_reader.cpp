@@ -1,5 +1,6 @@
 #include "TaxiRides/file_reader.hpp"
 #include "TaxiRides/columns.hpp"
+#include "TaxiRides/utils.hpp"
 
 #include <arrow/api.h>
 #include <arrow/compute/api.h>
@@ -10,13 +11,17 @@
 #include <arrow/type_fwd.h>
 #include <parquet/arrow/reader.h>
 
+#include <filesystem>
 #include <iostream>
 #include <memory>
 #include <string>
 
 namespace TaxiRides {
 
-bool FileReader::verifyParquet(const std::string &path) const {
+// Verify the parquet file with our requirements
+bool FileReader::verifyParquet(
+    const std::string &path,
+    const std::vector<std::string> &requiredCols) const {
   auto reader = parquet::ParquetFileReader::OpenFile(path);
 
   auto metadata = reader->metadata();
@@ -38,8 +43,6 @@ bool FileReader::verifyParquet(const std::string &path) const {
     if (cols_found != requiredCols.size()) {
       std::cout << path << ": schema does not match the requirements, skipping"
                 << '\n';
-      std::cout << "Required " << requiredCols.size() << ", found "
-                << cols_found << '\n';
       return false;
     }
   }
@@ -47,66 +50,9 @@ bool FileReader::verifyParquet(const std::string &path) const {
   return true;
 }
 
-// Exploratory printer function for reading data specifics
-void FileReader::inspectParquet(const std::string &path) const {
-  auto reader = parquet::ParquetFileReader::OpenFile(path);
-
-  auto metadata = reader->metadata();
-
-  std::cout << "Rows: " << metadata->num_rows() << '\n'
-            << "Columns: " << metadata->num_columns() << '\n'
-            << "Row groups: " << metadata->num_row_groups() << '\n'
-            << "Created by: " << metadata->created_by() << '\n';
-
-  for (int i = 0; i < metadata->num_row_groups(); ++i) {
-    auto group = metadata->RowGroup(i);
-
-    std::cout << "\nRow group: " << i << '\n'
-              << "Rows: " << group->num_rows() << '\n'
-              << "Uncompressed bytes: " << group->total_byte_size() << '\n';
-
-    for (int j = 0; j < group->num_columns(); ++j) {
-      auto column = group->ColumnChunk(j);
-      auto colName = column->path_in_schema()->ToDotString();
-
-      if (std::find(requiredCols.begin(), requiredCols.end(), colName) !=
-          requiredCols.end()) {
-        std::cout << "  Column: " << column->path_in_schema()->ToDotString()
-                  << '\n'
-                  << "    Compressed bytes: " << column->total_compressed_size()
-                  << '\n'
-                  << "    Uncompressed bytes: "
-                  << column->total_uncompressed_size() << '\n';
-      }
-    }
-  }
-}
-
-// Exploratory function to get uncompressed size of relevant data in a file
-int64_t FileReader::getUncompressedDataSize(const std::string &path) const {
-  auto reader = parquet::ParquetFileReader::OpenFile(path);
-  int64_t totalSize = 0;
-
-  auto metadata = reader->metadata();
-  for (int i = 0; i < metadata->num_row_groups(); ++i) {
-    auto group = metadata->RowGroup(i);
-
-    for (int j = 0; j < group->num_columns(); ++j) {
-      auto column = group->ColumnChunk(j);
-      auto colName = column->path_in_schema()->ToDotString();
-
-      if (std::find(requiredCols.begin(), requiredCols.end(), colName) !=
-          requiredCols.end()) {
-        totalSize += column->total_uncompressed_size();
-      }
-    }
-  }
-  return totalSize;
-}
-
 // Read relevant data from a single parquet file
-arrow::Result<TablePtr>
-FileReader::readAndFilterParquet(const std::string &path) {
+arrow::Result<TablePtr> FileReader::readAndFilterSingleParquet(
+    const std::string &path, const std::vector<std::string> &requiredCols) {
   ARROW_ASSIGN_OR_RAISE(auto file, arrow::io::ReadableFile::Open(path));
 
   ARROW_ASSIGN_OR_RAISE(auto reader, parquet::arrow::OpenFile(
@@ -139,4 +85,59 @@ FileReader::readAndFilterParquet(const std::string &path) {
   return filtered.table();
 }
 
+arrow::Result<TablePtr> FileReader::readDataset(const std::string &path) {
+  namespace fs = std::filesystem;
+  const fs::path folder{path};
+  std::vector<fs::path> files{};
+
+  for (const auto &entry : fs::directory_iterator{folder}) {
+    if (entry.is_regular_file() && entry.path().extension() == ".parquet") {
+
+      if (!verifyParquet(entry.path().string(), requiredCols)) {
+        continue;
+      }
+      files.push_back(entry.path());
+    }
+  }
+
+  if (files.empty()) {
+    return arrow::Status::Invalid("No .parquet files found in ", path);
+  }
+
+  std::sort(files.begin(), files.end());
+
+  std::vector<TablePtr> tables;
+  tables.reserve(files.size());
+  size_t sumRows = 0;
+
+  const auto start = std::chrono::steady_clock::now();
+
+  for (const auto &file : files) {
+    ARROW_ASSIGN_OR_RAISE(auto table,
+                          readAndFilterSingleParquet(file, requiredCols));
+
+    if (debugOutput)
+      std::cout << file.string() << ": " << table->num_rows()
+                << " valid rows\n";
+
+    sumRows += table->num_rows();
+
+    tables.push_back(std::move(table));
+  }
+  const auto end = std::chrono::steady_clock::now();
+
+  std::cout << "Read " << tables.size() << " files\n\n";
+
+  if (debugOutput)
+    std::cout << "Total: " << sumRows << " valid rows\n";
+
+  const std::chrono::duration<double, std::milli> elapsed = end - start;
+
+  if (debugOutput)
+    std::cout << "Elapsed read time: " << elapsed.count() << " ms\n\n";
+
+  ARROW_ASSIGN_OR_RAISE(auto result, arrow::ConcatenateTables(tables));
+
+  return result;
+}
 } // namespace TaxiRides

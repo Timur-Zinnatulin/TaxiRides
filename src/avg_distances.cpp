@@ -2,6 +2,7 @@
 #include "TaxiRides/columns.hpp"
 #include "TaxiRides/file_reader.hpp"
 #include "TaxiRides/interval_query.hpp"
+#include "TaxiRides/utils.hpp"
 
 #include <arrow/compute/api.h>
 #include <arrow/compute/api_vector.h>
@@ -13,83 +14,13 @@
 #include <arrow/status.h>
 #include <arrow/table.h>
 
-#include <algorithm>
 #include <arrow/type_fwd.h>
-#include <filesystem>
 #include <iostream>
 #include <memory>
+#include <ostream>
 #include <unordered_map>
 
 namespace TaxiRides {
-
-arrow::Result<TablePtr> AverageDistances::_readDataset() {
-  namespace fs = std::filesystem;
-  auto &parquetReader = FileReader::Instance();
-  const fs::path folder{_path};
-  std::vector<fs::path> files{};
-
-  for (const auto &entry : fs::directory_iterator{folder}) {
-    if (entry.is_regular_file() && entry.path().extension() == ".parquet") {
-
-      if (!parquetReader.verifyParquet(entry.path().string())) {
-        continue;
-      }
-      files.push_back(entry.path());
-    }
-  }
-
-  if (files.empty()) {
-    return arrow::Status::Invalid("No .parquet files found in ", _path);
-  }
-
-  std::sort(files.begin(), files.end());
-
-  std::vector<TablePtr> tables;
-  tables.reserve(files.size());
-  size_t sumRows = 0;
-
-  const auto start = std::chrono::steady_clock::now();
-
-  for (const auto &file : files) {
-    ARROW_ASSIGN_OR_RAISE(auto table, parquetReader.readAndFilterParquet(file));
-
-    std::cout << file.string() << ": " << table->num_rows() << " valid rows\n";
-    sumRows += table->num_rows();
-
-    tables.push_back(std::move(table));
-  }
-  const auto end = std::chrono::steady_clock::now();
-
-  std::cout << "Total: " << sumRows << " valid rows\n";
-
-  const std::chrono::duration<double, std::milli> elapsed = end - start;
-  std::cout << "Elapsed read time: " << elapsed.count() << " ms\n\n";
-
-  ARROW_ASSIGN_OR_RAISE(auto result, arrow::ConcatenateTables(tables));
-
-  return result;
-}
-
-arrow::Status AverageDistances::_convertIndexToInt(TablePtr &table) {
-  namespace ac = arrow::compute;
-
-  int index = table->schema()->GetFieldIndex(COL_PASSENGER_COUNT);
-
-  if (index < 0) {
-    return arrow::Status::Invalid("Missing passenger count");
-  }
-
-  ARROW_ASSIGN_OR_RAISE(
-      auto casted,
-      ac::Cast(arrow::Datum(table->column(index)), arrow::int32()));
-
-  ARROW_ASSIGN_OR_RAISE(
-      table,
-      table->SetColumn(index, table->field(index)->WithType(arrow::int32()),
-                       casted.chunked_array()));
-
-  return arrow::Status::OK();
-}
 
 arrow::Result<TablePtr>
 AverageDistances::_removeInvalidRows(const TablePtr &table) {
@@ -115,27 +46,57 @@ AverageDistances::_removeInvalidRows(const TablePtr &table) {
   ARROW_ASSIGN_OR_RAISE(auto mask,
                         ac::CallFunction("and", {finite_mask, interval_mask}));
 
-  std::cout << "Filtering dataset...\n";
+  std::cout << "Filtering dataset..." << std::flush;
 
   const auto start = std::chrono::steady_clock::now();
   ARROW_ASSIGN_OR_RAISE(auto result, ac::Filter(arrow::Datum(table), mask));
 
   const auto end = std::chrono::steady_clock::now();
-  std::cout << "Filtered!\n\n";
+  std::cout << " done!\n\n";
 
   const std::chrono::duration<double, std::milli> elapsed = end - start;
-  std::cout << "Elapsed filter time: " << elapsed.count() << " ms\n\n";
+
+  if (debugOutput)
+    std::cout << "Elapsed filter time: " << elapsed.count() << " ms\n\n";
 
   return result.table();
 }
 
+// Since our passenger_count column is double (for some reason...)
+// We convert it to int32 for consistency
+arrow::Status AverageDistances::_convertIndexToInt(TablePtr &table) {
+  namespace ac = arrow::compute;
+
+  int index = table->schema()->GetFieldIndex(COL_PASSENGER_COUNT);
+
+  if (index < 0) {
+    return arrow::Status::Invalid("Missing passenger count");
+  }
+
+  ARROW_ASSIGN_OR_RAISE(
+      auto casted,
+      ac::Cast(arrow::Datum(table->column(index)), arrow::int32()));
+
+  ARROW_ASSIGN_OR_RAISE(
+      table,
+      table->SetColumn(index, table->field(index)->WithType(arrow::int32()),
+                       casted.chunked_array()));
+
+  return arrow::Status::OK();
+}
+
+// Sorts the dataset by tpep_pickup_datetime
+//
+// We do it because this lets us greatly optimize our scans
+// because we can automatically pick a contiguous slice of memory
+// based on start_time of our query
 arrow::Result<TablePtr> AverageDistances::_sortDataset(const TablePtr &table) {
   namespace ac = arrow::compute;
 
   ac::SortOptions options(
       {ac::SortKey(COL_PICKUP_TIME, ac::SortOrder::Ascending)});
 
-  std::cout << "Sorting dataset...\n";
+  std::cout << "Sorting dataset..." << std::flush;
 
   const auto start = std::chrono::steady_clock::now();
   ARROW_ASSIGN_OR_RAISE(auto indices,
@@ -144,14 +105,17 @@ arrow::Result<TablePtr> AverageDistances::_sortDataset(const TablePtr &table) {
   ARROW_ASSIGN_OR_RAISE(auto sorted, ac::Take(arrow::Datum(table), indices));
   const auto end = std::chrono::steady_clock::now();
 
-  std::cout << "Sorted!\n\n";
+  std::cout << " done!\n\n";
 
   const std::chrono::duration<double, std::milli> elapsed = end - start;
-  std::cout << "Elapsed sort time: " << elapsed.count() << " ms\n\n";
+
+  if (debugOutput)
+    std::cout << "Elapsed sort time: " << elapsed.count() << " ms\n\n";
 
   return sorted.table()->CombineChunks();
 }
 
+// Convert the resulting arrow::Table to an unordered_map
 arrow::Result<std::unordered_map<int, double>>
 AverageDistances::_convertToMap(const TablePtr &table) {
   std::unordered_map<int, double> result{};
@@ -189,11 +153,15 @@ AverageDistances::_convertToMap(const TablePtr &table) {
 arrow::Status AverageDistances::init(const std::string &dataDir) {
   _path = dataDir;
 
+  auto &parquetReader = FileReader::Instance();
+
   const auto totalStart = std::chrono::steady_clock::now();
 
+  // Initialize arrow::compute functions for later use
   ARROW_RETURN_NOT_OK(arrow::compute::Initialize());
 
-  ARROW_ASSIGN_OR_RAISE(auto table, _readDataset());
+  // Read the dataset from the input folder
+  ARROW_ASSIGN_OR_RAISE(auto table, parquetReader.readDataset(_path));
 
   ARROW_ASSIGN_OR_RAISE(table, _removeInvalidRows(table));
 
@@ -204,10 +172,12 @@ arrow::Status AverageDistances::init(const std::string &dataDir) {
   const auto totalEnd = std::chrono::steady_clock::now();
   const std::chrono::duration<double, std::milli> totalElapsed =
       totalEnd - totalStart;
-  std::cout << "Total elapsed time: " << totalElapsed.count() << " ms\n";
+  if (debugOutput)
+    std::cout << "Total elapsed time: " << totalElapsed.count() << " ms\n";
 
   _table = std::move(table);
-  std::cout << "Final number of rows: " << _table->num_rows() << "\n";
+  if (debugOutput)
+    std::cout << "Final number of rows: " << _table->num_rows() << "\n";
 
   _unitType = std::static_pointer_cast<arrow::TimestampType>(
                   _table->GetColumnByName(COL_PICKUP_TIME)->type())
@@ -216,13 +186,28 @@ arrow::Status AverageDistances::init(const std::string &dataDir) {
   return arrow::Status::OK();
 }
 
+/**
+ * Calculates an average of all trip_distance fields for each distinct
+ * passenger_count value for trips with tpep_pickup_datetime >= start
+ * and tpep_dropoff_datetime <= end.
+ * @return A map where key is passenger count and value is the average
+ *         trip distance for this passenger count.
+ */
 arrow::Result<std::unordered_map<int, double>>
 AverageDistances::getAverageDistances(int64_t start, int64_t end) {
+
+  // Narrow the range of search to only relevant pickup_times
+  // Since we sorted them during preprocessing, range selection comes down to 2
+  // binary searches
+  //
+  // Since this view is non-owning, we also do not consume extra memory
   ARROW_ASSIGN_OR_RAISE(auto candidates, narrowRange(_table, start, end));
 
+  // Calculate the actual result on our slice
   ARROW_ASSIGN_OR_RAISE(auto queryResult,
                         intervalQuery(candidates, start, end));
 
+  // Our query returned a TablePtr, so it needs to be converted to a map
   ARROW_ASSIGN_OR_RAISE(auto result, _convertToMap(queryResult));
 
   return result;

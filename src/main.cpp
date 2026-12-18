@@ -33,6 +33,7 @@ int main() {
     std::cout << "Passengers: " << passengers << ", Average: " << avg_dist
               << "\n";
   }
+
   const std::chrono::duration<double, std::milli> totalElapsed =
       totalEnd - totalStart;
   std::cout << "Total elapsed time: " << totalElapsed.count() << " ms\n";

@@ -13,7 +13,6 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(${PROJECT_NAME}_lib STATIC
     src/avg_distances.cpp
     src/file_reader.cpp
-    src/index.cpp
     src/interval_query.cpp
     src/utils.cpp
 )

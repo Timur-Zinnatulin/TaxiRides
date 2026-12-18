@@ -7,6 +7,8 @@
 #include <memory>
 #include <string>
 
+static bool debugOutput = false;
+
 using TablePtr = std::shared_ptr<arrow::Table>;
 using SchemaPtr = std::shared_ptr<arrow::Schema>;
 
