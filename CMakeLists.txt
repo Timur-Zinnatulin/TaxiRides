@@ -14,6 +14,7 @@ add_library(${PROJECT_NAME}_lib STATIC
     src/avg_distances.cpp
     src/file_reader.cpp
     src/index.cpp
+    src/interval_query.cpp
     src/utils.cpp
 )
 
@@ -37,6 +38,7 @@ endif()
 find_package(Arrow CONFIG REQUIRED)
 find_package(Parquet CONFIG REQUIRED)
 find_package(ArrowCompute CONFIG REQUIRED)
+find_package(ArrowAcero CONFIG REQUIRED)
 
 add_executable(${PROJECT_NAME}
     src/main.cpp
@@ -47,6 +49,7 @@ target_link_libraries(${PROJECT_NAME}
     Arrow::arrow_shared
     Parquet::parquet_shared
     ArrowCompute::arrow_compute_shared
+    ArrowAcero::arrow_acero_shared
 )
 
 include(CTest)
