@@ -19,13 +19,14 @@ namespace TaxiRides {
 
 arrow::Result<TablePtr> AverageDistances::_readDataset() {
   namespace fs = std::filesystem;
+  auto &parquetReader = FileReader::Instance();
   const fs::path folder{_path};
   std::vector<fs::path> files{};
 
   for (const auto &entry : fs::directory_iterator{folder}) {
     if (entry.is_regular_file() && entry.path().extension() == ".parquet") {
 
-      if (!FileReader::Instance().verifyParquet(entry.path().string())) {
+      if (!parquetReader.verifyParquet(entry.path().string())) {
         continue;
       }
       files.push_back(entry.path());
@@ -45,8 +46,7 @@ arrow::Result<TablePtr> AverageDistances::_readDataset() {
   const auto start = std::chrono::steady_clock::now();
 
   for (const auto &file : files) {
-    ARROW_ASSIGN_OR_RAISE(auto table,
-                          FileReader::Instance().readAndFilterParquet(file));
+    ARROW_ASSIGN_OR_RAISE(auto table, parquetReader.readAndFilterParquet(file));
 
     std::cout << file.string() << ": " << table->num_rows() << " valid rows\n";
     sumRows += table->num_rows();
