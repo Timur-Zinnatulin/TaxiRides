@@ -7,6 +7,14 @@
 namespace ac = arrow::compute;
 namespace ae = arrow::acero;
 
+// Executes the interval query
+// SQL signature of this query would be something like this:
+//   SELECT passenger_count, AVG(trip_distance) FROM trip_data
+//   WHERE tpep_pickup_datetime >= $1
+//   AND tpep_dropoff_datetime <= $2
+//   GROUP BY passenger_count;
+//
+// $1 and $2 are variable start and end points of the interval respectively
 arrow::Result<TablePtr> intervalQuery(const TablePtr &table,
                                       int64_t query_start, int64_t query_end) {
   if (query_start > query_end) {
@@ -26,6 +34,9 @@ arrow::Result<TablePtr> intervalQuery(const TablePtr &table,
       std::make_shared<arrow::TimestampScalar>(query_start, starts->type());
   auto end = std::make_shared<arrow::TimestampScalar>(query_end, ends->type());
 
+  // Create predicate equivalent to:
+  //   WHERE tpep_pickup_datetime >= start
+  //   AND tpep_dropoff_datetime <= end
   auto predicate =
       ac::call("and_kleene",
                {ac::call("greater_equal", {ac::field_ref(COL_PICKUP_TIME),
@@ -33,18 +44,27 @@ arrow::Result<TablePtr> intervalQuery(const TablePtr &table,
                 ac::call("less_equal", {ac::field_ref(COL_DROPOFF_TIME),
                                         ac::literal(arrow::Datum(end))})});
 
+  // Aggregate results like this:
+  //   SELECT passenger_count, AVG(trip_distance) FROM table
+  //   %predicate% GROUP BY passenger_count
   auto aggregation = ae::AggregateNodeOptions{
       {{"hash_mean", nullptr, COL_TRIP_DISTANCE, "average"}},
       {COL_PASSENGER_COUNT}};
 
+  // Create an execution node
   auto plan = ae::Declaration::Sequence(
       {{"table_source", ae::TableSourceNodeOptions{table}},
        {"filter", ae::FilterNodeOptions{predicate}},
        {"aggregate", aggregation}});
 
+  // Execute a plan and return the resulting arrow::Table
   return ae::DeclarationToTable(std::move(plan), true);
 }
 
+// Narrows the range of scanned rows to only those whose tpep_pickup_datetime
+// fits in the interval
+//
+// It is very quick thanks to our preprocessing efforts
 arrow::Result<TablePtr> narrowRange(const TablePtr &table, int64_t query_start,
                                     int64_t query_end) {
   if (query_start > query_end) {
