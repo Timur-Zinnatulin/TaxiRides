@@ -1,12 +1,12 @@
 #pragma once
 
-#include <array>
-#include <string_view>
+#include <string>
+#include <vector>
 
-constexpr std::string_view COL_PASSENGER_COUNT{"passenger_count"};
-constexpr std::string_view COL_PICKUP_TIME{"tpep_pickup_datetime"};
-constexpr std::string_view COL_DROPOFF_TIME{"tpep_dropoff_datetime"};
-constexpr std::string_view COL_TRIP_DISTANCE{"trip_distance"};
+const std::string COL_PASSENGER_COUNT{"passenger_count"};
+const std::string COL_PICKUP_TIME{"tpep_pickup_datetime"};
+const std::string COL_DROPOFF_TIME{"tpep_dropoff_datetime"};
+const std::string COL_TRIP_DISTANCE{"trip_distance"};
 
-constexpr std::array requiredCols = {COL_TRIP_DISTANCE, COL_DROPOFF_TIME,
-                                     COL_PICKUP_TIME, COL_PASSENGER_COUNT};
+const std::vector<std::string> requiredCols = {
+    COL_TRIP_DISTANCE, COL_DROPOFF_TIME, COL_PICKUP_TIME, COL_PASSENGER_COUNT};

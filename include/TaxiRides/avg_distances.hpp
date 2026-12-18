@@ -25,15 +25,22 @@ public:
    * @return A map where key is passenger count and value is the average
    *         trip distance for this passenger count.
    */
-  std::unordered_map<int, double> getAverageDistances(int64_t start,
-                                                      int64_t end);
+  arrow::Result<std::unordered_map<int, double>>
+  getAverageDistances(int64_t start, int64_t end);
+
+  arrow::TimeUnit::type getTimeUnit() { return _unitType; }
 
 private:
   std::string _path{};
   TablePtr _table{};
+  arrow::TimeUnit::type _unitType{};
 
   arrow::Result<TablePtr> _readDataset();
   arrow::Result<TablePtr> _removeInvalidRows(const TablePtr &table);
+  arrow::Status _convertIndexToInt(TablePtr &table);
   arrow::Result<TablePtr> _sortDataset(const TablePtr &table);
+
+  arrow::Result<std::unordered_map<int, double>>
+  _convertToMap(const TablePtr &table);
 };
 } // namespace TaxiRides
