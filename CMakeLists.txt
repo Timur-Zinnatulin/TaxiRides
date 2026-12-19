@@ -7,7 +7,7 @@ project(TaxiRides
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_EXPORT_COMPILE_COMMANDS ON)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_library(${PROJECT_NAME}_lib STATIC
@@ -25,6 +25,20 @@ target_compile_features(${PROJECT_NAME}_lib
     PUBLIC cxx_std_20
 )
 
+find_package(Arrow CONFIG REQUIRED)
+find_package(Parquet CONFIG REQUIRED)
+find_package(ArrowCompute CONFIG REQUIRED)
+find_package(ArrowAcero CONFIG REQUIRED)
+
+target_link_libraries(${PROJECT_NAME}_lib
+    PUBLIC
+        Arrow::arrow_shared
+    PRIVATE
+        Parquet::parquet_shared
+        ArrowCompute::arrow_compute_shared
+        ArrowAcero::arrow_acero_shared
+)
+
 if(MSVC)
     target_compile_options(${PROJECT_NAME}_lib PRIVATE /W4)
 else()
@@ -33,22 +47,12 @@ else()
     )
 endif()
 
-
-find_package(Arrow CONFIG REQUIRED)
-find_package(Parquet CONFIG REQUIRED)
-find_package(ArrowCompute CONFIG REQUIRED)
-find_package(ArrowAcero CONFIG REQUIRED)
-
 add_executable(${PROJECT_NAME}
     src/main.cpp
 )
 
 target_link_libraries(${PROJECT_NAME}
     PRIVATE ${PROJECT_NAME}_lib
-    Arrow::arrow_shared
-    Parquet::parquet_shared
-    ArrowCompute::arrow_compute_shared
-    ArrowAcero::arrow_acero_shared
 )
 
 include(CTest)
