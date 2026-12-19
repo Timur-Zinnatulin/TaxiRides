@@ -28,7 +28,7 @@ public:
   arrow::Result<std::unordered_map<int, double>>
   getAverageDistances(int64_t start, int64_t end);
 
-  arrow::TimeUnit::type getTimeUnit() { return _unitType; }
+  arrow::TimeUnit::type getTimeUnit() const { return _unitType; }
 
 #ifdef QUERY_DEBUG
   /**
