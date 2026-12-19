@@ -1,5 +1,6 @@
 add_executable(unit_tests
     test_utils.cpp
+    test_interval_query.cpp
 )
 
 target_link_libraries(unit_tests
