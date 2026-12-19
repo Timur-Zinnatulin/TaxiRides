@@ -29,22 +29,53 @@ AverageDistances::_removeInvalidRows(const TablePtr &table) {
   auto counts = table->GetColumnByName(COL_PASSENGER_COUNT);
   auto startTimes = table->GetColumnByName(COL_PICKUP_TIME);
   auto endTimes = table->GetColumnByName(COL_DROPOFF_TIME);
+  auto distances = table->GetColumnByName(COL_TRIP_DISTANCE);
 
   if (!counts || !startTimes || !endTimes) {
     return arrow::Status::Invalid("Missing columns!");
   }
 
-  // Exclude NaNs and +/- inf
-  ARROW_ASSIGN_OR_RAISE(auto finite_mask,
+  // Exclude NaNs and +/- inf trip_distance
+  ARROW_ASSIGN_OR_RAISE(auto finite_distance_mask,
+                        ac::CallFunction("is_finite", {distances}));
+
+  // We want only positive distance rides. No backpedaling!
+  //
+  // Zero-distance rides could possibly exist. Maybe you sat in a traffic jam
+  // and decided to end the ride
+  ARROW_ASSIGN_OR_RAISE(
+      auto non_negative_distance_mask,
+      ac::CallFunction("greater_equal", {distances, arrow::Datum(0)}));
+
+  // Require all distance conditions
+  ARROW_ASSIGN_OR_RAISE(auto distance_mask,
+                        ac::CallFunction("and", {finite_distance_mask,
+                                                 non_negative_distance_mask}));
+
+  // Exclude NaNs and +/- inf passenger_count
+  ARROW_ASSIGN_OR_RAISE(auto finite_passenger_mask,
                         ac::CallFunction("is_finite", {counts}));
 
+  // Taxi rides without any passengers sound wrong
+  //
+  // (I know there are plenty of those in the dataset)
+  ARROW_ASSIGN_OR_RAISE(auto positive_passenger_mask,
+                        ac::CallFunction("greater", {counts, arrow::Datum(0)}));
+
+  // Require all passenger conditions
+  ARROW_ASSIGN_OR_RAISE(auto passenger_mask,
+                        ac::CallFunction("and", {finite_passenger_mask,
+                                                 positive_passenger_mask}));
   // Require start <= end
   ARROW_ASSIGN_OR_RAISE(auto interval_mask,
                         ac::CallFunction("less_equal", {startTimes, endTimes}));
 
-  // Require both conditions
+  // Require all conditions
+  ARROW_ASSIGN_OR_RAISE(
+      auto submask, ac::CallFunction("and", {distance_mask, passenger_mask}));
+
   ARROW_ASSIGN_OR_RAISE(auto mask,
-                        ac::CallFunction("and", {finite_mask, interval_mask}));
+                        ac::CallFunction("and", {submask, interval_mask}));
 
   std::cout << "Filtering dataset..." << std::flush;
 
@@ -195,6 +226,11 @@ arrow::Status AverageDistances::init(const std::string &dataDir) {
  */
 arrow::Result<std::unordered_map<int, double>>
 AverageDistances::getAverageDistances(int64_t start, int64_t end) {
+
+  if (!_table) {
+    return arrow::Status::Invalid(
+        "AverageDistances has not yet been initialized");
+  }
 
   // Narrow the range of search to only relevant pickup_times
   // Since we sorted them during preprocessing, range selection comes down to 2
