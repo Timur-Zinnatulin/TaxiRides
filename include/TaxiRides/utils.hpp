@@ -7,6 +7,7 @@
 #include <memory>
 #include <string>
 
+namespace TaxiRides {
 #ifdef QUERY_DEBUG
 inline bool debugOutput = true;
 #else
@@ -47,3 +48,4 @@ int64_t toTimestamp(std::chrono::sys_time<Duration> time,
 
   throw std::invalid_argument("Unsupported timestamp unit");
 }
+} // namespace TaxiRides

@@ -9,6 +9,7 @@
 #include <arrow/scalar.h>
 #include <arrow/status.h>
 
+namespace TaxiRides {
 // Narrows the range of scanned rows to only those whose tpep_pickup_datetime
 // fits in the interval
 //
@@ -26,3 +27,4 @@ arrow::Result<TablePtr> narrowRange(const TablePtr &table, int64_t query_start,
 // $1 and $2 are variable start and end points of the interval respectively
 arrow::Result<TablePtr> intervalQuery(const TablePtr &table,
                                       int64_t query_start, int64_t query_end);
+} // namespace TaxiRides

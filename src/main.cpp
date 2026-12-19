@@ -11,6 +11,7 @@
 using namespace TaxiRides;
 using namespace std::chrono;
 
+#ifdef QUERY_DEBUG
 void benchmarkPrintStart(const std::string &dur) {
   std::cout << "Benchmark: " << dur << "\n";
   std::cout << "=======================\n";
@@ -44,6 +45,7 @@ void performBenchmarks(AverageDistances &avg, size_t index) {
   }
   benchmarkPrintEnd();
 }
+#endif
 
 int main() {
 #ifdef QUERY_DEBUG

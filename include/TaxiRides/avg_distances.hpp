@@ -26,7 +26,7 @@ public:
    *         trip distance for this passenger count.
    */
   arrow::Result<std::unordered_map<int, double>>
-  getAverageDistances(int64_t start, int64_t end);
+  getAverageDistances(int64_t start, int64_t end) const;
 
   arrow::TimeUnit::type getTimeUnit() const { return _unitType; }
 
@@ -34,7 +34,7 @@ public:
   /**
    * Demonstrative function purely for benchmarking the query
    */
-  arrow::Status benchmark(int64_t start, int64_t end);
+  arrow::Status benchmark(int64_t start, int64_t end) const;
 #endif
 
 private:
@@ -42,15 +42,14 @@ private:
   TablePtr _table{};
   arrow::TimeUnit::type _unitType{};
 
-  arrow::Result<TablePtr> _readDataset();
   arrow::Result<TablePtr> _removeInvalidRows(const TablePtr &table);
   arrow::Status _convertIndexToInt(TablePtr &table);
   arrow::Result<TablePtr> _sortDataset(const TablePtr &table);
 
   arrow::Result<std::unordered_map<int, double>>
-  _convertToMap(const TablePtr &table);
+  _convertToMap(const TablePtr &table) const;
 
   arrow::Result<std::unordered_map<int, double>>
-  _getAverageDistances_impl(int64_t start, int64_t end, bool narrow);
+  _getAverageDistances_impl(int64_t start, int64_t end, bool narrow) const;
 };
 } // namespace TaxiRides

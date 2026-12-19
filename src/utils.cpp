@@ -5,6 +5,7 @@
 #include <sstream>
 #include <string>
 
+namespace TaxiRides {
 const std::string timeISOFormat = "%Y-%m-%dT%H:%M:%S";
 
 // Convert ISO-8601 formatted string to int64_t
@@ -26,3 +27,4 @@ std::string int64ToTimestampStr(int64_t input) {
   strftime(buffer, sizeof(buffer), timeISOFormat.c_str(), tmStruct);
   return buffer;
 }
+} // namespace TaxiRides

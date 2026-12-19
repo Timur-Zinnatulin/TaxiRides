@@ -6,7 +6,7 @@
 
 namespace ac = arrow::compute;
 namespace ae = arrow::acero;
-
+namespace TaxiRides {
 // Executes the interval query
 // SQL signature of this query would be something like this:
 //   SELECT passenger_count, AVG(trip_distance) FROM trip_data
@@ -100,3 +100,4 @@ arrow::Result<TablePtr> narrowRange(const TablePtr &table, int64_t query_start,
 
   return table->Slice(first - begin, last - first);
 }
+} // namespace TaxiRides

@@ -149,7 +149,7 @@ arrow::Result<TablePtr> AverageDistances::_sortDataset(const TablePtr &table) {
 
 // Convert the resulting arrow::Table to an unordered_map
 arrow::Result<std::unordered_map<int, double>>
-AverageDistances::_convertToMap(const TablePtr &table) {
+AverageDistances::_convertToMap(const TablePtr &table) const {
   std::unordered_map<int, double> result{};
 
   arrow::TableBatchReader reader(*table);
@@ -226,12 +226,12 @@ arrow::Status AverageDistances::init(const std::string &dataDir) {
  *         trip distance for this passenger count.
  */
 arrow::Result<std::unordered_map<int, double>>
-AverageDistances::getAverageDistances(int64_t start, int64_t end) {
+AverageDistances::getAverageDistances(int64_t start, int64_t end) const {
   return _getAverageDistances_impl(start, end, true);
 }
 
 #ifdef QUERY_DEBUG
-arrow::Status AverageDistances::benchmark(int64_t start, int64_t end) {
+arrow::Status AverageDistances::benchmark(int64_t start, int64_t end) const {
 
   const auto slow_start = std::chrono::steady_clock::now();
   ARROW_ASSIGN_OR_RAISE(auto result_slow,
@@ -247,13 +247,14 @@ arrow::Status AverageDistances::benchmark(int64_t start, int64_t end) {
   auto logically_equal = [](double a, double b, double error_factor = 1e-12) {
     return a == b || std::abs(a - b) < error_factor;
   };
+  if (result_fast.size() != result_slow.size())
+    return arrow::Status::Invalid(
+        "Benchmark failed: different number of groups");
 
   // Compare results
   for (auto &[pass_fast, avg_fast] : result_fast) {
     if (!result_slow.contains(pass_fast) ||
         !logically_equal(avg_fast, result_slow[pass_fast])) {
-      std::cout << std::setprecision(15) << avg_fast << " "
-                << result_slow[pass_fast] << "\n";
       return arrow::Status::Invalid(
           "Benchmark failed: queries returned different results");
     }
@@ -275,7 +276,7 @@ arrow::Status AverageDistances::benchmark(int64_t start, int64_t end) {
 
 arrow::Result<std::unordered_map<int, double>>
 AverageDistances::_getAverageDistances_impl(int64_t start, int64_t end,
-                                            bool narrow) {
+                                            bool narrow) const {
 
   if (!_table) {
     return arrow::Status::Invalid(
