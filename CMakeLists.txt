@@ -5,6 +5,9 @@ project(TaxiRides
     LANGUAGES CXX
 )
 
+if(QUERY_DEBUG)
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -24,6 +27,9 @@ target_include_directories(${PROJECT_NAME}_lib
 target_compile_features(${PROJECT_NAME}_lib
     PUBLIC cxx_std_20
 )
+if(QUERY_DEBUG)
+    target_compile_definitions(${PROJECT_NAME}_lib PUBLIC -DQUERY_DEBUG)
+endif()
 
 find_package(Arrow CONFIG REQUIRED)
 find_package(Parquet CONFIG REQUIRED)
@@ -54,6 +60,10 @@ add_executable(${PROJECT_NAME}
 target_link_libraries(${PROJECT_NAME}
     PRIVATE ${PROJECT_NAME}_lib
 )
+
+if(QUERY_DEBUG)
+    target_compile_definitions(${PROJECT_NAME} PUBLIC -DQUERY_DEBUG)
+endif()
 
 include(CTest)
 

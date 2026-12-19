@@ -21,31 +21,20 @@ int main() {
     return 1;
   }
 
+#ifdef QUERY_DEBUG
   auto start = sys_days{January / 1 / 2020} + 0h + 0min + 0s;
   auto end = sys_days{December / 31 / 2020} + 23h + 59min + 59s;
 
   std::cout << "Start time: " << start << '\n';
   std::cout << "End time:   " << end << "\n\n";
 
-  const auto totalStart = std::chrono::steady_clock::now();
-  auto resultMap =
-      avg.getAverageDistances(toTimestamp(start, avg.getTimeUnit()),
+  auto status = avg.benchmark(toTimestamp(start, avg.getTimeUnit()),
                               toTimestamp(end, avg.getTimeUnit()));
-  const auto totalEnd = std::chrono::steady_clock::now();
-
-  if (!resultMap.ok()) {
-    std::cout << "ERROR: " << resultMap.status().message();
+  if (!status.ok()) {
+    std::cout << "ERROR: " << status.message();
     return 1;
   }
-
-  for (const auto &[passengers, avg_dist] : *resultMap) {
-    std::cout << "Passengers: " << passengers << ", Average: " << avg_dist
-              << "\n";
-  }
-
-  const std::chrono::duration<double, std::milli> totalElapsed =
-      totalEnd - totalStart;
-  std::cout << "Total elapsed time: " << totalElapsed.count() << " ms\n";
+#endif
 
   return 0;
 }

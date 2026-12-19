@@ -15,6 +15,7 @@
 #include <arrow/table.h>
 
 #include <arrow/type_fwd.h>
+#include <iomanip>
 #include <iostream>
 #include <memory>
 #include <ostream>
@@ -208,7 +209,7 @@ arrow::Status AverageDistances::init(const std::string &dataDir) {
 
   _table = std::move(table);
   if (debugOutput)
-    std::cout << "Final number of rows: " << _table->num_rows() << "\n";
+    std::cout << "Final number of rows: " << _table->num_rows() << "\n\n";
 
   _unitType = std::static_pointer_cast<arrow::TimestampType>(
                   _table->GetColumnByName(COL_PICKUP_TIME)->type())
@@ -226,18 +227,70 @@ arrow::Status AverageDistances::init(const std::string &dataDir) {
  */
 arrow::Result<std::unordered_map<int, double>>
 AverageDistances::getAverageDistances(int64_t start, int64_t end) {
+  return _getAverageDistances_impl(start, end, true);
+}
+
+#ifdef QUERY_DEBUG
+arrow::Status AverageDistances::benchmark(int64_t start, int64_t end) {
+
+  const auto slow_start = std::chrono::steady_clock::now();
+  ARROW_ASSIGN_OR_RAISE(auto result_slow,
+                        _getAverageDistances_impl(start, end, false));
+  const auto slow_end = std::chrono::steady_clock::now();
+
+  const auto fast_start = std::chrono::steady_clock::now();
+  ARROW_ASSIGN_OR_RAISE(auto result_fast,
+                        _getAverageDistances_impl(start, end, true));
+  const auto fast_end = std::chrono::steady_clock::now();
+
+  // Comparator function for doubles because they are a pain to compare
+  auto logically_equal = [](double a, double b, double error_factor = 1e-12) {
+    return a == b || std::abs(a - b) < error_factor;
+  };
+
+  // Compare results
+  for (auto &[pass_fast, avg_fast] : result_fast) {
+    if (!result_slow.at(pass_fast) ||
+        !logically_equal(avg_fast, result_slow[pass_fast])) {
+      std::cout << std::setprecision(15) << avg_fast << " "
+                << result_slow[pass_fast] << "\n";
+      return arrow::Status::Invalid(
+          "Benchmark failed: queries returned different results");
+    }
+  }
+
+  const std::chrono::duration<double, std::milli> slow_elapsed =
+      slow_end - slow_start;
+  const std::chrono::duration<double, std::milli> fast_elapsed =
+      fast_end - fast_start;
+
+  std::cout << "Full table scan time:     " << slow_elapsed << "\n";
+  std::cout << "Narrowed table scan time: " << fast_elapsed << "\n";
+
+  return arrow::Status::OK();
+}
+#endif
+
+arrow::Result<std::unordered_map<int, double>>
+AverageDistances::_getAverageDistances_impl(int64_t start, int64_t end,
+                                            bool narrow) {
 
   if (!_table) {
     return arrow::Status::Invalid(
         "AverageDistances has not yet been initialized");
   }
 
+  TablePtr candidates{};
   // Narrow the range of search to only relevant pickup_times
   // Since we sorted them during preprocessing, range selection comes down to 2
   // binary searches
   //
   // Since this view is non-owning, we also do not consume extra memory
-  ARROW_ASSIGN_OR_RAISE(auto candidates, narrowRange(_table, start, end));
+  if (narrow) {
+    ARROW_ASSIGN_OR_RAISE(candidates, narrowRange(_table, start, end));
+  } else {
+    candidates = _table;
+  }
 
   // Calculate the actual result on our slice
   ARROW_ASSIGN_OR_RAISE(auto queryResult,

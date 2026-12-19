@@ -30,6 +30,13 @@ public:
 
   arrow::TimeUnit::type getTimeUnit() { return _unitType; }
 
+#ifdef QUERY_DEBUG
+  /**
+   * Demonstrative function purely for benchmarking the query
+   */
+  arrow::Status benchmark(int64_t start, int64_t end);
+#endif
+
 private:
   std::string _path{};
   TablePtr _table{};
@@ -42,5 +49,8 @@ private:
 
   arrow::Result<std::unordered_map<int, double>>
   _convertToMap(const TablePtr &table);
+
+  arrow::Result<std::unordered_map<int, double>>
+  _getAverageDistances_impl(int64_t start, int64_t end, bool narrow);
 };
 } // namespace TaxiRides

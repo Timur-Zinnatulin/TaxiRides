@@ -74,6 +74,9 @@ arrow::Result<TablePtr> narrowRange(const TablePtr &table, int64_t query_start,
   if (table->num_rows() == 0) {
     return table;
   }
+  if (debugOutput)
+    std::cout << "Full table scan volume:     " << table->num_rows()
+              << " rows\n";
 
   auto column = table->GetColumnByName(COL_PICKUP_TIME);
 
@@ -93,7 +96,7 @@ arrow::Result<TablePtr> narrowRange(const TablePtr &table, int64_t query_start,
   const auto *last = std::upper_bound(first, end, query_end);
 
   if (debugOutput)
-    std::cout << "Scan volume: " << last - first << " rows\n";
+    std::cout << "Narrowed table scan volume: " << last - first << " rows\n\n";
 
   return table->Slice(first - begin, last - first);
 }

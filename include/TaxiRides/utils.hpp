@@ -7,7 +7,7 @@
 #include <memory>
 #include <string>
 
-#ifdef DEBUG
+#ifdef QUERY_DEBUG
 inline bool debugOutput = true;
 #else
 inline bool debugOutput = false;
