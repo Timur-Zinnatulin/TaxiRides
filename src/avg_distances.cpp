@@ -266,6 +266,8 @@ arrow::Status AverageDistances::benchmark(int64_t start, int64_t end) {
 
   std::cout << "Full table scan time:     " << slow_elapsed << "\n";
   std::cout << "Narrowed table scan time: " << fast_elapsed << "\n";
+  std::cout << "Speedup factor: x" << std::setprecision(4)
+            << slow_elapsed / fast_elapsed << "\n";
 
   return arrow::Status::OK();
 }
