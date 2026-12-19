@@ -7,8 +7,11 @@
 #include <memory>
 #include <string>
 
-static bool debugOutput = false;
-
+#ifdef DEBUG
+inline bool debugOutput = true;
+#else
+inline bool debugOutput = false;
+#endif
 using TablePtr = std::shared_ptr<arrow::Table>;
 using SchemaPtr = std::shared_ptr<arrow::Schema>;
 

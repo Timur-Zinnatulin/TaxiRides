@@ -11,7 +11,6 @@
 #include <arrow/type_fwd.h>
 #include <parquet/arrow/reader.h>
 
-#include <exception>
 #include <filesystem>
 #include <iostream>
 #include <memory>
