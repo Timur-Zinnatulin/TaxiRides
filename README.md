@@ -105,3 +105,20 @@ randomized queries.
 
 The benchmark compares full-table scans against optimized range queries over
 intervals ranging from one hour to one year.
+
+My machine specs:
+
+- **CPU**: 12th Gen Intel(R) Core(TM) i3-12100F
+- **RAM**: 16GB DDR4
+- **Compiler**: clang++ 23.1.7
+- **Arrow**: v26.0.1
+
+| Query interval | Full scan | Optimized scan | Speedup |
+|:--------------:|-----------|----------------|---------|
+| 1 year         | 63.4722ms | 57.4023ms      | x1,18   |
+| 6 months       | 45.7754ms | 41.4103ms      | x1,11   |
+| 1 month        | 25.6806ms | 14.1026ms      | x1,82   |
+| 1 week         | 16.8464ms | 7.61961ms      | x2,21   |
+| 1 day          | 15.2482ms | 1.89643ms      | x8,04   |
+| 12 hours       | 15.6571ms | 0.901915ms     | x17,4   |
+| 1 hour         | 15.2629ms | 0.332617ms     | x45,9   |
