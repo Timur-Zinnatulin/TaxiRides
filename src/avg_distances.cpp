@@ -250,7 +250,7 @@ arrow::Status AverageDistances::benchmark(int64_t start, int64_t end) {
 
   // Compare results
   for (auto &[pass_fast, avg_fast] : result_fast) {
-    if (!result_slow.at(pass_fast) ||
+    if (!result_slow.contains(pass_fast) ||
         !logically_equal(avg_fast, result_slow[pass_fast])) {
       std::cout << std::setprecision(15) << avg_fast << " "
                 << result_slow[pass_fast] << "\n";
