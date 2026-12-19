@@ -8,10 +8,49 @@
 
 #include <iostream>
 
-int main() {
-  using namespace TaxiRides;
-  using namespace std::chrono;
+using namespace TaxiRides;
+using namespace std::chrono;
 
+void benchmarkPrintStart(const std::string &dur) {
+  std::cout << "Benchmark: " << dur << "\n";
+  std::cout << "=======================\n";
+}
+
+void benchmarkPrintEnd(void) { std::cout << "=======================\n\n"; }
+
+const std::vector<std::string> durations = {
+    "1 year", "6 months", "1 month", "1 week", "1 day", "12 hours", "1 hour"};
+
+auto startDate = sys_days{January / 1 / 2020};
+
+const std::vector<sys_time<hours>> endDates =
+    {sys_days{January / 1 / 2021},             // 1 year
+     sys_days{July / 1 / 2020},                // 6 months
+     sys_days{February / 1 / 2020},            // 1 month
+     sys_days{January / 8 / 2020},             // 1 week
+     sys_days{January / 2 / 2020},             // 1 day
+     sys_days{January / 1 / 2020} + hours{12}, // 12 hours
+     sys_days{January / 1 / 2020} + hours{1}}  // 1 hour
+;
+
+void performBenchmarks(AverageDistances &avg, size_t index) {
+
+  benchmarkPrintStart(durations[index]);
+  auto status = avg.benchmark(toTimestamp(startDate, avg.getTimeUnit()),
+                              toTimestamp(endDates[index], avg.getTimeUnit()));
+  if (!status.ok()) {
+    std::cout << "ERROR: " << status.message();
+    return;
+  }
+  benchmarkPrintEnd();
+}
+
+int main() {
+#ifdef QUERY_DEBUG
+  if (durations.size() != endDates.size()) {
+    std::cout << "ERROR: durations and endDates sizes are mismatched!\n";
+    return 1;
+  }
   AverageDistances avg;
 
   auto result = avg.init("data");
@@ -21,19 +60,13 @@ int main() {
     return 1;
   }
 
-#ifdef QUERY_DEBUG
-  auto start = sys_days{January / 1 / 2020} + 0h + 0min + 0s;
-  auto end = sys_days{December / 31 / 2020} + 23h + 59min + 59s;
-
-  std::cout << "Start time: " << start << '\n';
-  std::cout << "End time:   " << end << "\n\n";
-
-  auto status = avg.benchmark(toTimestamp(start, avg.getTimeUnit()),
-                              toTimestamp(end, avg.getTimeUnit()));
-  if (!status.ok()) {
-    std::cout << "ERROR: " << status.message();
-    return 1;
+  for (size_t i = 0; i < durations.size(); ++i) {
+    performBenchmarks(avg, i);
   }
+
+#else
+  std::cout
+      << "Non-debug version of this executable does nothing, exiting...\n";
 #endif
 
   return 0;
