@@ -27,6 +27,7 @@ bool FileReader::verifyParquet(
 
   auto metadata = reader->metadata();
   size_t cols_found = 0;
+  bool found_fitting_group = false;
 
   for (int i = 0; i < metadata->num_row_groups(); ++i) {
     auto group = metadata->RowGroup(i);
@@ -41,14 +42,20 @@ bool FileReader::verifyParquet(
       }
     }
 
-    if (cols_found != requiredCols.size()) {
-      std::cout << path << ": schema does not match the requirements, skipping"
-                << '\n';
-      return false;
+    // If at least one row group in parquet fits us, we take it
+    if (cols_found == requiredCols.size()) {
+      found_fitting_group = true;
     }
+
+    cols_found = 0;
   }
 
-  return true;
+  if (!found_fitting_group) {
+    std::cout << path << ": schema does not match the requirements, skipping"
+              << '\n';
+  }
+
+  return found_fitting_group;
 }
 
 // Read relevant data from a single parquet file
