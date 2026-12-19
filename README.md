@@ -46,3 +46,62 @@ ctest --test-dir build --output-on-failure
 executable performs no queries.
 
 Tests can be disabled with `-DBUILD_TESTING=OFF`
+
+## Implementation
+
+The dataset consists of 12 Parquet files totalling approximately 358 MB of
+compressed data. The four relevant columns expand into approximately 420 MB of
+uncompressed storage, so in-memory processing of this data is reasonable.
+
+### Preprocessing
+
+- Read only the four required columns (`tpep_pickup_datetime`,
+`tpep_dropoff_datetime`, `passenger_count`, `trip_distance`) using
+Arrow's Parquet reader
+- Remove incomplete records, invalid trip intervals, non-positive passenger counts
+and invalid distances
+- Normalize passenger counts to `int32`
+- Sort the dataset by pickup timestamp and combine column chunks into contiguous
+arrays
+
+### Query execution
+
+Every valid trip satisfies `pickup <= dropoff`. Every trip matching a query must
+also satisfy:
+
+```text
+start <= pickup <= dropoff <= end
+```
+
+This allows the sorted pickup timestamp column to serve as an index.
+
+Two binary searches locate the range of candidates that gets passed to Arrow
+Acero through a zero-copy table slice. Acero preforms the remaining filtering and
+grouped aggregation in parallel.
+
+### Design decisions and tradeoffs
+
+- **Columnar storage** provides contiguous buffers and reduces unneccessary I/O
+and cache misses
+- **In-memory processing** gets rid of repeated Parquet encoding and decoding at
+the cost of *increased memory usage*
+- **Physical sorting** enables efficient range selection without maintaining an
+index but *increases initialization time*
+- **Single-column indexing** keeps the overall implementation simple, although
+selected rows still require rechecking against dropoff timestamp
+
+Expected query complexity is **O(log N + K)**, where **N** is the total number of
+records, and **K** is the number of candidate records. Therefore, queries that
+cover the entire dataset are **O(N)** and perform a sequential scan.
+
+### Testing and benchmarks
+
+The test suite covers timestamp conversion, interval boundaries, grouped
+aggregation, preprocessing and zero-copy slicing.
+
+Correctness is additionally verified through differential testing against
+an independent full-scan implementation using 2,000 synthetic records and 100
+randomized queries.
+
+The benchmark compares full-table scans against optimized range queries over
+intervals ranging from one hour to one year.
